@@ -58,7 +58,7 @@
               </ul>
 
               <!-- Fehler -->
-              <p v-if="errorMsg" class="abo-error" role="alert">{{ errorMsg }}<template v-if="errorLink"> <a class="abo-error__link" :href="aboUrl">Zur Abo-Verwaltung</a></template></p>
+              <p v-if="errorMsg" class="abo-error" role="alert">{{ errorMsg }}<template v-if="errorLink"> <a class="abo-error__link" :href="aboUrl">Zur Abo-Verwaltung</a></template><template v-if="errorKonto"> <a class="abo-error__link" href="/registrieren?next=%2Fabo-">Konto anlegen</a> <a class="abo-error__link" href="/anmelden?next=%2Fabo-">Ich habe schon ein Konto</a></template></p>
 
               <!-- Die eine Hauptaktion: Schiefer-Text, 2 px Gold-Unterstrich, Pfeil -->
               <div class="abo-actions">
@@ -144,6 +144,8 @@ export default {
       // Nach-Audit 03.10.2026 ([82]): true = unter der Fehlermeldung steht der Link zur Abo-Verwaltung
       // (nur bei «du hast schon ein Abo»).
       errorLink: false,
+      // A-223 (Fund 10): true = Gast hat «Jetzt starten» geklickt, unter dem Satz stehen die Wege zum Konto.
+      errorKonto: false,
       // Fix-Runde 24.09.2026 (s6-B02): plan_prices-Zeilen des Basis-Plans (aktive und
       // inaktive Normalpreise). Leer, solange nichts geladen ist.
       preise: [],
@@ -392,7 +394,12 @@ export default {
     async startCheckout(planKey) {
       this.errorMsg = '';
       this.errorLink = false;
-      if (!this.authToken) { this.errorMsg = 'Du bist nicht eingeloggt. Bitte melde dich an.'; return; }
+      this.errorKonto = false;
+      if (!this.authToken) {
+        this.errorMsg = 'Leg zuerst dein Konto an, dann kannst du das Abo starten.';
+        this.errorKonto = true;
+        return;
+      }
       const priceId = this.billing === 'year' ? this.priceIds.basis_year : this.priceIds.basis_month;
 
       this.busy = true;

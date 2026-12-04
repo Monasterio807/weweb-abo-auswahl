@@ -152,7 +152,7 @@ describe('Stripe-Checkout', () => {
     expect(wrapper.vm.selected).toBe('basis');
   });
 
-  it('ohne Login: kein Backend-Aufruf, freundliche Fehlermeldung', async () => {
+  it('ohne Login: kein Backend-Aufruf, Satz mit Weg zum Konto (A-223, Fund 10)', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
 
@@ -161,9 +161,14 @@ describe('Stripe-Checkout', () => {
     await flush();
 
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(wrapper.vm.errorMsg).toBe('Du bist nicht eingeloggt. Bitte melde dich an.');
+    expect(wrapper.vm.errorMsg).toBe('Leg zuerst dein Konto an, dann kannst du das Abo starten.');
     await wrapper.vm.$nextTick();
-    expect(wrapper.find('.abo-error').text()).toBe('Du bist nicht eingeloggt. Bitte melde dich an.');
+    expect(wrapper.find('.abo-error').text()).toContain('Leg zuerst dein Konto an, dann kannst du das Abo starten.');
+    const links = wrapper.findAll('.abo-error a').map((a) => [a.text(), a.attributes('href')]);
+    expect(links).toEqual([
+      ['Konto anlegen', '/registrieren?next=%2Fabo-'],
+      ['Ich habe schon ein Konto', '/anmelden?next=%2Fabo-'],
+    ]);
   });
 
   it('Backend-Fehler: zeigt die Server-Meldung, feuert error-Event, keine Umleitung, busy wird zurueckgesetzt', async () => {
