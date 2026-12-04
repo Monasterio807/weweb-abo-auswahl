@@ -161,9 +161,9 @@ describe('Stripe-Checkout', () => {
     await flush();
 
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(wrapper.vm.errorMsg).toBe('Leg zuerst dein Konto an, dann kannst du das Abo starten.');
+    expect(wrapper.vm.errorMsg).toBe('Melde dich an oder leg zuerst ein Konto an, dann kannst du das Abo starten.');
     await wrapper.vm.$nextTick();
-    expect(wrapper.find('.abo-error').text()).toContain('Leg zuerst dein Konto an, dann kannst du das Abo starten.');
+    expect(wrapper.find('.abo-error').text()).toContain('Melde dich an oder leg zuerst ein Konto an, dann kannst du das Abo starten.');
     const links = wrapper.findAll('.abo-error a').map((a) => [a.text(), a.attributes('href')]);
     expect(links).toEqual([
       ['Konto anlegen', '/registrieren?next=%2Fabo-'],

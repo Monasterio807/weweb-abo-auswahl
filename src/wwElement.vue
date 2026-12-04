@@ -396,7 +396,7 @@ export default {
       this.errorLink = false;
       this.errorKonto = false;
       if (!this.authToken) {
-        this.errorMsg = 'Leg zuerst dein Konto an, dann kannst du das Abo starten.';
+        this.errorMsg = 'Melde dich an oder leg zuerst ein Konto an, dann kannst du das Abo starten.';
         this.errorKonto = true;
         return;
       }
