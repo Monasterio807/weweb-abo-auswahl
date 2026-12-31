@@ -2,7 +2,7 @@
 // wwElement.test.js — weweb-abo-auswahl (Testabdeckung Phase 2b)
 // v4 (02.08.2026): Ein-Plan-Modell (Plus eingestellt) — Tests auf die eine
 // verbleibende Karte (Basis / «imploya») umgestellt: Preis, Monats/Jahres-
-// Toggle mit exakter Preislogik (319/«1 Monat gratis»), Auswahl-Zustand,
+// Toggle mit exakter Preislogik (517/«1 Monat gratis»), Auswahl-Zustand,
 // Stripe-Checkout (Payload mit korrekter price_id, Header, Events,
 // Fehlerpfade) und Design-System-Regression (.hrk-*-Klassen).
 // v5 (14.09.2026, ECC-vue#1): zwei Tests fuer fetchWithTimeout ergaenzt —
@@ -19,14 +19,19 @@ import wwElement from './wwElement.vue';
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-// Stripe Price-IDs exakt wie in wwElement.vue (data.priceIds)
+// Stripe Price-IDs der aktiven plan_prices-Zeilen (in der Komponente nicht mehr fest verdrahtet)
 const PRICE_IDS = {
   basis_month: 'price_1TnxRXFLoauOOkHyLbCG9e4j',
   basis_year: 'price_1USIfzFLoauOOkHy6yp9t1N0',
 };
 
-function mountComponent(contentOverrides = {}) {
-  return mount(wwElement, {
+const AKTIV = [
+  { plan: 'basis', interval: 'month', active: true, stripe_price_id: PRICE_IDS.basis_month, amount_rappen: 4700 },
+  { plan: 'basis', interval: 'year', active: true, stripe_price_id: PRICE_IDS.basis_year, amount_rappen: 51700 },
+];
+
+function mountComponent(contentOverrides = {}, { preise = AKTIV } = {}) {
+  const wrapper = mount(wwElement, {
     props: {
       content: {
         authToken: '',
@@ -36,6 +41,8 @@ function mountComponent(contentOverrides = {}) {
       uid: 'test',
     },
   });
+  wrapper.vm.preise = preise;
+  return wrapper;
 }
 
 afterEach(() => {
@@ -46,15 +53,15 @@ afterEach(() => {
 describe('Ein-Plan-Modell: genau eine Karte mit Namen, Preis und Features', () => {
   // Fix-Runde 24.09.2026: Planname «Basis» statt «imploya» (Entscheid 9, s6-B11), Leistungszeilen
   // ohne Gedankenstrich und im Wortlaut von /abo (s1-B15). Ohne supabaseUrl wird plan_prices
-  // nicht geladen: die Karte zeigt ihren Anzeigewert 29 (siehe preisMonatChf).
-  it('rendert genau eine Karte: Basis (CHF 29/Monat)', () => {
+  // nicht geladen: die Karte zeigt ihren Anzeigewert 47 (siehe preisMonatChf).
+  it('rendert genau eine Karte: Basis (CHF 47/Monat)', () => {
     const wrapper = mountComponent();
     const cards = wrapper.findAll('.abo-card');
     expect(cards.length).toBe(1);
 
     const basis = cards[0];
     expect(basis.find('.abo-card__name').text()).toBe('Basis');
-    expect(basis.find('.abo-card__amount').text()).toBe('CHF 29');
+    expect(basis.find('.abo-card__amount').text()).toBe('CHF 47');
     expect(basis.find('.abo-card__period').text()).toBe('/Monat');
 
     expect(basis.text()).toContain('30 Fragen an Emily pro Monat');
@@ -64,7 +71,7 @@ describe('Ein-Plan-Modell: genau eine Karte mit Namen, Preis und Features', () =
     expect(basis.findAll('.abo-card__feat--dim').length).toBe(0);
   });
 
-  it('Jahres-Toggle: Preis wechselt auf CHF 319 pro Jahr inkl. Sparhinweis', async () => {
+  it('Jahres-Toggle: Preis wechselt auf CHF 517 pro Jahr inkl. Ersparnis', async () => {
     const wrapper = mountComponent();
     // Monatlich ist der Default, kein Sparhinweis sichtbar
     expect(wrapper.vm.billing).toBe('month');
@@ -75,14 +82,14 @@ describe('Ein-Plan-Modell: genau eine Karte mit Namen, Preis und Features', () =
     expect(wrapper.vm.billing).toBe('year');
 
     const amounts = wrapper.findAll('.abo-card__amount').map((n) => n.text());
-    expect(amounts).toEqual(['CHF 319']);
+    expect(amounts).toEqual(['CHF 517']);
     const periods = wrapper.findAll('.abo-card__period').map((n) => n.text());
     expect(periods).toEqual(['/Jahr']);
     // Fix-Runde 24.09.2026 (s6-B02, Entscheid 8): frueher stand hier fest «statt CHF 348/Jahr»
     // (12 x Aktionspreis, eine Zahl, die niemand zahlt). Der Bezugspreis kommt jetzt nur noch
     // aus plan_prices (Test unten). Ohne geladene Preise bleibt allein «1 Monat gratis».
     const savings = wrapper.findAll('.abo-card__saving').map((n) => n.text());
-    expect(savings[0]).toBe('1 Monat gratis');
+    expect(savings[0]).toBe('Du sparst CHF 47 im Jahr: 12 Monate nutzen, 11 bezahlen.');
     expect(savings[0]).not.toContain('348');
   });
 });
@@ -349,10 +356,10 @@ describe('Design-System-Regression (Stil A «Editorial», Entscheid 13.10.2026)'
 // ---------------------------------------------------------------------------
 describe('F29: Preise aus plan_prices (Entscheid 8)', () => {
   const PLAN_PRICES = [
-    { plan: 'basis', interval: 'month', active: true, stripe_price_id: PRICE_IDS.basis_month, amount_rappen: 2900 },
-    { plan: 'basis', interval: 'year', active: true, stripe_price_id: PRICE_IDS.basis_year, amount_rappen: 31900 },
-    { plan: 'basis', interval: 'month', active: false, stripe_price_id: 'price_normal_month', amount_rappen: 3900 },
-    { plan: 'basis', interval: 'year', active: false, stripe_price_id: 'price_normal_year', amount_rappen: 42900 },
+    { plan: 'basis', interval: 'month', active: true, stripe_price_id: PRICE_IDS.basis_month, amount_rappen: 4700 },
+    { plan: 'basis', interval: 'year', active: true, stripe_price_id: PRICE_IDS.basis_year, amount_rappen: 51700 },
+    { plan: 'basis', interval: 'month', active: false, stripe_price_id: 'price_normal_month', amount_rappen: 5900 },
+    { plan: 'basis', interval: 'year', active: false, stripe_price_id: 'price_normal_year', amount_rappen: 64900 },
   ];
   const stubPreise = (rows, calls = []) => vi.fn(async (url, opt) => {
     calls.push({ url: String(url), opt });
@@ -360,14 +367,14 @@ describe('F29: Preise aus plan_prices (Entscheid 8)', () => {
   });
   const URL_ZH = 'https://ztvqsxdudzdyqgeylujr.supabase.co';
 
-  it('Jahr: «statt CHF 429 im Jahr, 1 Monat gratis» aus der inaktiven Normalpreis-Zeile', async () => {
+  it('Jahr: «statt CHF 649 im Jahr» aus der inaktiven Normalpreis-Zeile', async () => {
     const calls = [];
     vi.stubGlobal('fetch', stubPreise(PLAN_PRICES, calls));
     const wrapper = mountComponent({ supabaseUrl: URL_ZH });
     await flush();
     await wrapper.findAll('.abo-toggle__btn')[1].trigger('click');
-    expect(wrapper.find('.abo-card__amount').text()).toBe('CHF 319');
-    expect(wrapper.find('.abo-card__saving').text()).toBe('statt CHF 429 im Jahr, 1 Monat gratis');
+    expect(wrapper.find('.abo-card__amount').text()).toBe('CHF 517');
+    expect(wrapper.find('.abo-card__saving').text()).toBe('statt CHF 649 im Jahr');
     // oeffentliche Tabelle: nur der Anon-Key geht mit, kein Nutzer-Token noetig
     const c = calls.find((x) => x.url.includes('/rest/v1/plan_prices'));
     expect(c.url).toContain('plan=eq.basis');
@@ -383,15 +390,15 @@ describe('F29: Preise aus plan_prices (Entscheid 8)', () => {
     await flush();
     await wrapper.vm.$nextTick();
     expect(wrapper.find('.abo-card__amount').text()).toBe('CHF 31');
-    expect(wrapper.find('.abo-header .hrk-muted').text()).toBe('Beim ersten Abo ist der erste Monat gratis, ohne Kreditkarte. Danach zahlst du CHF 31 im Monat. Aktionspreis bis Ende 2027, ab 2028 CHF 39 im Monat.');
+    expect(wrapper.find('.abo-header .hrk-muted').text()).toBe('Beim ersten Abo ist der erste Monat gratis, ohne Kreditkarte. Danach zahlst du CHF 31 im Monat. Aktionspreis bis Ende 2027, ab 2028 CHF 59 im Monat.');
   });
 
-  it('ohne Normalpreis-Zeile kein Bezugspreis (keine erfundene 429)', async () => {
+  it('ohne Normalpreis-Zeile kein Bezugspreis (keine erfundene 649)', async () => {
     vi.stubGlobal('fetch', stubPreise(PLAN_PRICES.filter((r) => r.active)));
     const wrapper = mountComponent({ supabaseUrl: URL_ZH });
     await flush();
     await wrapper.findAll('.abo-toggle__btn')[1].trigger('click');
-    expect(wrapper.find('.abo-card__saving').text()).toBe('1 Monat gratis');
+    expect(wrapper.find('.abo-card__saving').text()).toBe('Du sparst CHF 47 im Jahr: 12 Monate nutzen, 11 bezahlen.');
   });
 
   it('Lesefehler: Karte behaelt ihren Anzeigewert, keine Fehlermeldung fuer den Kunden', async () => {
@@ -399,7 +406,7 @@ describe('F29: Preise aus plan_prices (Entscheid 8)', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const wrapper = mountComponent({ supabaseUrl: URL_ZH });
     await flush();
-    expect(wrapper.find('.abo-card__amount').text()).toBe('CHF 29');
+    expect(wrapper.find('.abo-card__amount').text()).toBe('CHF 47');
     expect(wrapper.vm.errorMsg).toBe('');
   });
 
@@ -424,9 +431,9 @@ describe('F29 Nachbesserung: Trial-Berechtigung', () => {
   const JWT = `x.${B64({ sub: 'user-1' })}.y`;
   const URL_ZH = 'https://ztvqsxdudzdyqgeylujr.supabase.co';
   const PREISE = [
-    { plan: 'basis', interval: 'month', active: true, stripe_price_id: PRICE_IDS.basis_month, amount_rappen: 2900 },
-    { plan: 'basis', interval: 'year', active: true, stripe_price_id: PRICE_IDS.basis_year, amount_rappen: 31900 },
-    { plan: 'basis', interval: 'year', active: false, stripe_price_id: 'n', amount_rappen: 42900 },
+    { plan: 'basis', interval: 'month', active: true, stripe_price_id: PRICE_IDS.basis_month, amount_rappen: 4700 },
+    { plan: 'basis', interval: 'year', active: true, stripe_price_id: PRICE_IDS.basis_year, amount_rappen: 51700 },
+    { plan: 'basis', interval: 'year', active: false, stripe_price_id: 'n', amount_rappen: 64900 },
   ];
   const route = (subs, calls = []) => vi.fn(async (url, opt) => {
     const u = String(url); calls.push({ u, opt });
@@ -444,7 +451,7 @@ describe('F29 Nachbesserung: Trial-Berechtigung', () => {
     vi.stubGlobal('fetch', route([], calls));
     const w = mountComponent({ authToken: JWT, supabaseUrl: URL_ZH });
     await flush(); await w.vm.$nextTick();
-    expect(einl(w)).toBe('Der erste Monat im Abo ist gratis, ohne Kreditkarte. Danach zahlst du CHF 29 im Monat.');
+    expect(einl(w)).toBe('Der erste Monat im Abo ist gratis, ohne Kreditkarte. Danach zahlst du CHF 47 im Monat.');
     const c = calls.find((x) => x.u.includes('/rest/v1/subscriptions?'));
     expect(c.u).toContain('user_id=eq.user-1');
     expect(c.opt.headers.Authorization).toBe('Bearer ' + JWT);
@@ -454,7 +461,7 @@ describe('F29 Nachbesserung: Trial-Berechtigung', () => {
     vi.stubGlobal('fetch', route([{ id: 's-1' }]));
     const w = mountComponent({ authToken: JWT, supabaseUrl: URL_ZH });
     await flush(); await w.vm.$nextTick();
-    expect(einl(w)).toBe('Das Abo kostet CHF 29 im Monat.');
+    expect(einl(w)).toBe('Das Abo kostet CHF 47 im Monat.');
     expect(w.text()).not.toContain('gratis, ohne Kreditkarte');
   });
 
@@ -464,7 +471,7 @@ describe('F29 Nachbesserung: Trial-Berechtigung', () => {
     const w = mountComponent({ authToken: JWT, supabaseUrl: URL_ZH });
     await flush(); await w.vm.$nextTick();
     expect(w.vm.trialBerechtigt).toBe(null);
-    expect(einl(w)).toBe('Beim ersten Abo ist der erste Monat gratis, ohne Kreditkarte. Danach zahlst du CHF 29 im Monat.');
+    expect(einl(w)).toBe('Beim ersten Abo ist der erste Monat gratis, ohne Kreditkarte. Danach zahlst du CHF 47 im Monat.');
   });
 
   it('K1: Umschalter «Jährlich» -> Betrag im Jahr', async () => {
@@ -472,7 +479,7 @@ describe('F29 Nachbesserung: Trial-Berechtigung', () => {
     const w = mountComponent({ authToken: JWT, supabaseUrl: URL_ZH });
     await flush();
     await w.findAll('.abo-toggle__btn')[1].trigger('click');
-    expect(einl(w)).toBe('Der erste Monat im Abo ist gratis, ohne Kreditkarte. Danach zahlst du CHF 319 im Jahr.');
+    expect(einl(w)).toBe('Der erste Monat im Abo ist gratis, ohne Kreditkarte. Danach zahlst du CHF 517 im Jahr.');
   });
 });
 
@@ -501,19 +508,19 @@ describe('Block 2 G: Tastatur und Screenreader', () => {
 
 // ---------------------------------------------------------------------------
 // A3 W1 (KI-Kundentest 12.11.2026): der Preissatz steht auf /, /preise, /abo- und /abo wortgleich:
-// «Aktionspreis bis Ende 2027, ab 2028 CHF 39 im Monat.» Der Normalpreis kommt aus der inaktiven
+// «Aktionspreis bis Ende 2027, ab 2028 CHF 59 im Monat.» Der Normalpreis kommt aus der inaktiven
 // Monatszeile in plan_prices; fehlt sie, steht kein «danach»-Satz.
 // ---------------------------------------------------------------------------
 describe('A3 W1: Preissatz im Einleitungssatz', () => {
   const B64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64').replace(/=+$/, '');
   const JWT = `x.${B64({ sub: 'user-1' })}.y`;
   const URL_ZH = 'https://ztvqsxdudzdyqgeylujr.supabase.co';
-  const PREIS_SATZ = 'Aktionspreis bis Ende 2027, ab 2028 CHF 39 im Monat.';
+  const PREIS_SATZ = 'Aktionspreis bis Ende 2027, ab 2028 CHF 59 im Monat.';
   const mitNormal = [
-    { plan: 'basis', interval: 'month', active: true, stripe_price_id: PRICE_IDS.basis_month, amount_rappen: 2900 },
-    { plan: 'basis', interval: 'month', active: false, stripe_price_id: 'mn', amount_rappen: 3900 },
-    { plan: 'basis', interval: 'year', active: true, stripe_price_id: PRICE_IDS.basis_year, amount_rappen: 31900 },
-    { plan: 'basis', interval: 'year', active: false, stripe_price_id: 'yn', amount_rappen: 42900 },
+    { plan: 'basis', interval: 'month', active: true, stripe_price_id: PRICE_IDS.basis_month, amount_rappen: 4700 },
+    { plan: 'basis', interval: 'month', active: false, stripe_price_id: 'mn', amount_rappen: 5900 },
+    { plan: 'basis', interval: 'year', active: true, stripe_price_id: PRICE_IDS.basis_year, amount_rappen: 51700 },
+    { plan: 'basis', interval: 'year', active: false, stripe_price_id: 'yn', amount_rappen: 64900 },
   ];
   const route = (preise, subs = []) => vi.fn(async (url) => {
     const u = String(url);
@@ -523,18 +530,18 @@ describe('A3 W1: Preissatz im Einleitungssatz', () => {
   });
   const einl = (w) => w.find('.abo-header .hrk-muted').text();
 
-  it('Monat, Neukunde: Gratismonat, CHF 29 und der Preissatz', async () => {
+  it('Monat, Neukunde: Gratismonat, CHF 47 und der Preissatz', async () => {
     vi.stubGlobal('fetch', route(mitNormal));
     const w = mountComponent({ authToken: JWT, supabaseUrl: URL_ZH });
     await flush(); await w.vm.$nextTick();
-    expect(einl(w)).toBe('Der erste Monat im Abo ist gratis, ohne Kreditkarte. Danach zahlst du CHF 29 im Monat. ' + PREIS_SATZ);
+    expect(einl(w)).toBe('Der erste Monat im Abo ist gratis, ohne Kreditkarte. Danach zahlst du CHF 47 im Monat. ' + PREIS_SATZ);
   });
 
-  it('Monat, Rückkehrer: «Das Abo kostet CHF 29 im Monat.» und der Preissatz', async () => {
+  it('Monat, Rückkehrer: «Das Abo kostet CHF 47 im Monat.» und der Preissatz', async () => {
     vi.stubGlobal('fetch', route(mitNormal, [{ id: 's-1' }]));
     const w = mountComponent({ authToken: JWT, supabaseUrl: URL_ZH });
     await flush(); await w.vm.$nextTick();
-    expect(einl(w)).toBe('Das Abo kostet CHF 29 im Monat. ' + PREIS_SATZ);
+    expect(einl(w)).toBe('Das Abo kostet CHF 47 im Monat. ' + PREIS_SATZ);
   });
 
   it('Jahr: kein Monats-Preissatz im Jahres-Satz', async () => {
@@ -542,13 +549,35 @@ describe('A3 W1: Preissatz im Einleitungssatz', () => {
     const w = mountComponent({ authToken: JWT, supabaseUrl: URL_ZH });
     await flush();
     await w.findAll('.abo-toggle__btn')[1].trigger('click');
-    expect(einl(w)).toBe('Der erste Monat im Abo ist gratis, ohne Kreditkarte. Danach zahlst du CHF 319 im Jahr.');
+    expect(einl(w)).toBe('Der erste Monat im Abo ist gratis, ohne Kreditkarte. Danach zahlst du CHF 517 im Jahr.');
   });
 
   it('ohne Normalpreis-Zeile kein «danach»-Satz', async () => {
     vi.stubGlobal('fetch', route(mitNormal.filter((p) => p.active)));
     const w = mountComponent({ authToken: JWT, supabaseUrl: URL_ZH });
     await flush(); await w.vm.$nextTick();
-    expect(einl(w)).toBe('Der erste Monat im Abo ist gratis, ohne Kreditkarte. Danach zahlst du CHF 29 im Monat.');
+    expect(einl(w)).toBe('Der erste Monat im Abo ist gratis, ohne Kreditkarte. Danach zahlst du CHF 47 im Monat.');
+  });
+});
+
+describe('31.12.2026: Preis-ID aus der aktiven Zeile, Vorteil Jahresabo', () => {
+  it('nennt die Ersparnis am Umschalter und unter dem Jahrespreis', async () => {
+    const w = mountComponent();
+    await w.vm.$nextTick();
+    expect(w.find('.abo-toggle__save').text()).toBe('du sparst CHF 47');
+    await w.findAll('.abo-toggle__btn')[1].trigger('click');
+    expect(w.find('.abo-card__saving').text()).toBe('Du sparst CHF 47 im Jahr: 12 Monate nutzen, 11 bezahlen.');
+  });
+
+  it('ohne geladene Preise geht kein Checkout mit erratener ID raus', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: false, status: 500, json: async () => ({}) });
+    vi.stubGlobal('fetch', fetchMock);
+    const w = mountComponent({ authToken: 'x.y.z', supabaseUrl: 'https://example.supabase.co' }, { preise: [] });
+    await w.find('.abo-card__cta').trigger('click');
+    await flush();
+    await flush();
+    expect(fetchMock.mock.calls.some(([u]) => String(u).includes('stripe-checkout'))).toBe(false);
+    expect(w.vm.errorMsg).toBe('Der Preis liess sich gerade nicht laden. Bitte versuch es noch einmal.');
+    expect(w.vm.busy).toBe(false);
   });
 });
