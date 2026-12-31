@@ -39,7 +39,7 @@
                   :class="{ 'abo-toggle__btn--active': billing === 'year' }"
                   :aria-pressed="billing === 'year' ? 'true' : 'false'"
                   @click.stop="billing = 'year'"
-                >Jährlich <span class="abo-toggle__save">1 Monat gratis</span></button>
+                >Jährlich <span class="abo-toggle__save">du sparst CHF {{ ersparnisChf }}</span></button>
               </div>
 
               <div class="abo-card__price">
@@ -153,10 +153,6 @@ export default {
       // subscriptions-Zeile, also Gratismonat laut stripe-checkout «Trial prüfen»; false = hatte
       // schon ein Abo; null = unbekannt (nicht angemeldet, keine user_id oder Lesefehler).
       trialBerechtigt: null,
-      priceIds: {
-        basis_month: 'price_1TnxRXFLoauOOkHyLbCG9e4j',
-        basis_year:  'price_1USIfzFLoauOOkHy6yp9t1N0',
-      },
     };
   },
   computed: {
@@ -209,15 +205,14 @@ export default {
     aboUrl() { return (this.content && this.content.aboUrl) || '/abo'; },
     checkoutReturnUrl() { return this.zielUmbiegen((this.content && this.content.checkoutReturnUrl) || '/vertrag-erstellen'); },
 
-    // ---- Fix-Runde 24.09.2026 (Vollaudit Kundensicht, F29) ----
-    // Die Karte zeigt den Betrag der plan_prices-Zeile, deren stripe_price_id der Checkout
-    // wirklich sendet (priceIds). Ist die Tabelle (noch) nicht geladen, bleibt der bisherige
-    // Anzeigewert stehen (29/319, Richard 18.10.2026; vorher 29/290), damit die
-    // Karte nie ohne Preis dasteht. Neue Zahlen (Bezugspreis) gibt es NUR aus der DB.
-    zeileMonat() { return this.preise.find(p => p.active !== false && p.stripe_price_id === this.priceIds.basis_month) || null; },
-    zeileJahr() { return this.preise.find(p => p.active !== false && p.stripe_price_id === this.priceIds.basis_year) || null; },
-    preisMonatChf() { return this.zeileMonat ? this.chf(this.zeileMonat.amount_rappen) : '29'; },
-    preisJahrChf() { return this.zeileJahr ? this.chf(this.zeileJahr.amount_rappen) : '319'; },
+    // ---- Fix-Runde 24.09.2026 (Vollaudit Kundensicht, F29), Stand 31.12.2026 ----
+    // Die Karte zeigt und der Checkout sendet dieselbe aktive plan_prices-Zeile. Keine fest
+    // verdrahteten Stripe-Preis-IDs mehr: ein Preiswechsel braucht nur die Datenbank.
+    // Ist die Tabelle (noch) nicht geladen, steht der Anzeigewert 47/517 da.
+    zeileMonat() { return this.preise.find(p => p.active === true && p.interval === 'month') || null; },
+    zeileJahr() { return this.preise.find(p => p.active === true && p.interval === 'year') || null; },
+    preisMonatChf() { return this.zeileMonat ? this.chf(this.zeileMonat.amount_rappen) : '47'; },
+    preisJahrChf() { return this.zeileJahr ? this.chf(this.zeileJahr.amount_rappen) : '517'; },
     // Entscheid 8 (20.09.2026): verglichen wird mit dem Normalpreis (inaktive, teurere
     // Jahreszeile des Basis-Plans, live 39000), nicht mit 12 x Aktionspreis (348).
     normalJahrChf() {
@@ -236,8 +231,12 @@ export default {
         .sort((a, b) => b.amount_rappen - a.amount_rappen)[0];
       return n ? `Aktionspreis bis Ende 2027, ab 2028 CHF ${this.chf(n.amount_rappen)} im Monat.` : '';
     },
+    // Richard 31.12.2026: der Vorteil des Jahresabos soll klar sichtbar sein. Gerechnet, nicht behauptet.
+    ersparnisChf() { return Math.round((12 * Number(this.preisMonatChf) - Number(this.preisJahrChf)) * 100) / 100; },
+    bezahlteMonate() { return Math.round(Number(this.preisJahrChf) / Number(this.preisMonatChf)); },
     sparHinweis() {
-      return this.normalJahrChf ? `statt CHF ${this.normalJahrChf} im Jahr, 1 Monat gratis` : '1 Monat gratis';
+      if (this.normalJahrChf) return `statt CHF ${this.normalJahrChf} im Jahr`;
+      return `Du sparst CHF ${this.ersparnisChf} im Jahr: 12 Monate nutzen, ${this.bezahlteMonate} bezahlen.`;
     },
     // s6-B10 (Entscheid 7), gleicher Wortlaut wie /abo (abo-verwalten). «jederzeit kündbar»
     // ist eine Vertragsaussage und fällt weg; «ohne Kreditkarte» deckt stripe-checkout
@@ -400,10 +399,18 @@ export default {
         this.errorKonto = true;
         return;
       }
-      const priceId = this.billing === 'year' ? this.priceIds.basis_year : this.priceIds.basis_month;
-
       this.busy = true;
       this.selected = planKey;
+      // Die Preis-ID kommt aus der aktiven Zeile. Noch nicht geladen: einmal nachladen.
+      const gesucht = () => (this.billing === 'year' ? this.zeileJahr : this.zeileMonat);
+      if (!gesucht()) await this.ladePreise();
+      const zeile = gesucht();
+      if (!zeile) {
+        this.errorMsg = 'Der Preis liess sich gerade nicht laden. Bitte versuch es noch einmal.';
+        this.busy = false;
+        return;
+      }
+      const priceId = zeile.stripe_price_id;
       this.emitEvent('checkout-started', { plan: planKey, billing: this.billing });
       try {
         const body = JSON.stringify({
